@@ -145,7 +145,7 @@ Demo accounts (password `demo1234`): `admin@`, `director@`, `procurement@`, `fin
 - **Work orders › Assigned to me**: open your job, **Start work**; **Put on hold** with a reason if waiting for parts and
   **Resume work** later; **Book part** for parts used from stock; then **Complete job** with the work done, downtime
   and, for planned maintenance, the checklist results.
-- Move a device from its page (**Record movement**), or in 3D (*Move to another room*, *Set exact spot*).
+- Move a device from its page (**Move asset**), or in 3D (*Move to another room*, *Set exact spot*).
 - On a phone, use **My jobs** (see *My jobs on the phone* below).
 
 ---
