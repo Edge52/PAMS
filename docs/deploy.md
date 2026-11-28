@@ -35,7 +35,7 @@ after an update. Keep the window open while you use the app; close it or press C
 Any Linux server with Docker (a cloud VM with 2 vCPU / 4 GB RAM is plenty for one hospital), a domain name pointing
 at it, and ports 80 and 443 open.
 
-Follow **First install** below. In short: fill in `.env`, `docker compose up -d --build`, then
+On Hostinger, start with [deploy-hostinger.md](deploy-hostinger.md). Follow **First install** below. In short: fill in `.env`, `docker compose up -d --build`, then
 `docker compose exec app npm run setup:server` to add the hospitals and the first administrator. (Opening
 `https://<DOMAIN>/setup` with the `SETUP_CODE` still works too, as long as no administrator exists.) Add the other users under
 **Administration › Users** and check **Administration › Approval rules & settings**.
