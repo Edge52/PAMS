@@ -19,6 +19,9 @@ const mode = process.argv[2] === "local" ? "local" : "demo";
 // from .env: demo data and demo passwords must not land in a real database.
 if (mode === "demo") process.env.DATABASE_URL = `pglite:${process.env.DEMO_DATA_DIR || "./.pglite"}`;
 else if (!process.env.DATABASE_URL) process.env.DATABASE_URL = "pglite:./.pglite-data";
+// DEMO_MODE=1 lists the demo accounts on the sign-in page. Only the demo sets it; your own data never shows them.
+if (mode === "demo") process.env.DEMO_MODE = "1";
+else delete process.env.DEMO_MODE;
 // Only this computer can reach the app unless LAN=1 (then anyone on the network can, including the sign-in page).
 const host = process.env.LAN === "1" ? "0.0.0.0" : "127.0.0.1";
 const port = process.env.PORT || "3000";

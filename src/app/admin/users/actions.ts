@@ -1,4 +1,5 @@
 "use server";
+import { requirePasswordChange } from "@/lib/auth/password-change";
 import { breachedProblem } from "@/lib/auth/breached";
 import { clearTwoStep } from "@/lib/auth/two-step";
 import { revalidatePath } from "next/cache";
@@ -57,6 +58,7 @@ export async function createUser(_prev: ActionState, fd: FormData): Promise<Acti
       allFacilities: all, passwordHash: await hashPassword(password),
     }).returning({ id: users.id });
     if (!all) await tx.insert(userFacilities).values(fac.map((facilityId) => ({ userId: id, facilityId })));
+    await requirePasswordChange(tx, id); // a temporary password: changed at the first sign-in
     return id;
   });
   await logActivity("user", id, "created", `User ${d.name} added as ${d.role}`);
@@ -106,9 +108,10 @@ export async function resetPassword(_prev: ActionState, fd: FormData): Promise<A
   const problem = passwordProblem(password, u.email) ?? await breachedProblem(password);
   if (problem) return { errors: [problem], fields: { password: problem } };
   await db.update(users).set({ passwordHash: await hashPassword(password) }).where(eq(users.id, id));
+  await requirePasswordChange(db, id);
   await destroyAllSessions(id);
   await logActivity("user", id, "password_reset", "Password reset by an administrator");
-  return { message: "Password reset. Give it to them in person; they're signed out everywhere and can change it under Your account." };
+  return { message: "Password reset. Give it to them in person; they're signed out everywhere and must choose a new one when they next sign in." };
 }
 
 /** Lost phone: switch a user's two-step sign-in off so they can set it up again (wave 25). Signs them out everywhere. */

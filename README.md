@@ -378,9 +378,11 @@ cp .env.example .env      # set DOMAIN, POSTGRES_PASSWORD, SETUP_CODE, APP_SECRE
 docker compose up -d --build
 ```
 
-This runs the app, PostgreSQL 16, Caddy (automatic HTTPS for your domain) and a nightly backup job. On first visit
-the app asks for `SETUP_CODE` and creates the first administrator. Full steps, Supabase, and going live:
-[docs/deploy.md](docs/deploy.md).
+This runs the app, PostgreSQL 16, Caddy (automatic HTTPS for your domain) and a nightly backup job. Then
+`docker compose exec app npm run setup:server -- --hospital="CODE=Name" --admin-name="…" --admin-email=…` checks the
+settings, loads reference data only (no demo data), adds the hospitals and the first administrator, and prints a
+temporary password once (changed at the first sign-in). Safe to run again. Full steps, the restore test, Supabase,
+and going live: [docs/deploy.md](docs/deploy.md) (*First install*).
 
 **Main settings** (`.env`; every option is listed in `.env.example`):
 
@@ -417,7 +419,7 @@ Point `DATABASE_URL` at PostgreSQL 15 or newer (or Supabase), then:
 
 ```bash
 npm ci && npm run build
-npm run db:migrate && npx tsx scripts/seed.ts --only=none   # database and reference data
+npm run setup:server -- --hospital="CODE=Name" --admin-name="…" --admin-email=…   # database, reference data, first admin
 npm start
 ```
 

@@ -270,3 +270,24 @@ describe("S14: requiring two-step ends the sessions of people without it", () =>
     expect(await sessionsOf(ready.id)).toHaveLength(1);
   });
 });
+
+describe("go-live: a temporary password must be changed first", () => {
+  it("sends every page to the new-password page until the password is changed", async () => {
+    const { requirePasswordChange, passwordChangeRequired } = await import("./password-change");
+    const S = await import("./session");
+    const u = await user("temp@t.test");
+    await requirePasswordChange(d, u.id);
+    const r = await signInAs(u.email);
+    expect(r, String(r)).toMatch(/^redirect:\/(?!login)/);
+    await expect(run(S.requireUser())).resolves.toBe("redirect:/account/password");
+    const { routeGuard } = await import("./route-guard");
+    expect((await routeGuard())?.status).toBe(403);
+    // Keeping the temporary one isn't allowed.
+    const same = await run(A.changeOwnPassword(null, form({ current: "right", password: "right", confirm: "right" })));
+    expect(same).toMatchObject({ errors: [expect.stringMatching(/new password/)] });
+    const done = await run(A.changeOwnPassword(null, form({ current: "right", password: "fresh-one", confirm: "fresh-one" })));
+    expect(done).toMatch(/^redirect:\//);
+    expect(done).not.toMatch(/account\/password/);
+    expect(await passwordChangeRequired(d, u.id)).toBe(false);
+  });
+});

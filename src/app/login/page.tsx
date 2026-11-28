@@ -19,7 +19,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const target = safeLocalPath(next);
   if (await getCurrentUser()) redirect(target && !target.startsWith("/login") ? target : "/");
   if (await needsSetup()) redirect("/setup");
-  const demo = (await getSetting("demoAccounts"))
+  // Demo accounts are listed only in the demo (npm run demo sets DEMO_MODE=1), never on a real server, even if a
+  // database copied from the demo still has the setting on.
+  const demo = process.env.DEMO_MODE === "1" && (await getSetting("demoAccounts"))
     ? (await db.select({ email: users.email, name: users.name, role: users.role }).from(users)
         .where(and(eq(users.active, true), like(users.email, "%@demo.hpams"))).orderBy(asc(users.id)))
         .map((u) => ({ ...u, role: ROLE_LABELS[u.role as Role] ?? u.role }))

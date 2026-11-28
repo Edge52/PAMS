@@ -1,5 +1,17 @@
 # Changelog
 
+## Go-live preparation
+
+- **`npm run setup:server`** (`scripts/setup-server.ts`; in Docker `docker compose exec app npm run setup:server`):
+  checks the settings and refuses example or demo values, migrates, loads reference data only, adds the hospitals
+  (`--hospital="CODE=Name"`, building from `seed-data/cad/` when the code or name matches) with example QC templates
+  and DRLs marked as examples, and creates the first administrator with a temporary password printed once. Safe to
+  run again. Stops on a database with demo accounts unless `--force-remove-demo` and a typed confirmation.
+- **Temporary passwords** (setup, new users, an administrator's reset) must be changed at the next sign-in: every
+  page goes to `/account/password` until then (`src/lib/auth/password-change.ts`; marked in `app_settings`, no migration).
+- The sign-in page lists demo accounts only with `DEMO_MODE=1`, which only `npm run demo` sets.
+- `docker-compose.yml` now requires `APP_SECRET`. `docs/deploy.md`: *First install*, *Restore test*, and what was rehearsed.
+
 ## Wave 43
 
 ### X-ray tubes and patient dose

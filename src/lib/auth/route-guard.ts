@@ -6,6 +6,7 @@ import { getCurrentUser } from "./session";
 export async function routeGuard(permission?: Permission): Promise<Response | null> {
   const me = await getCurrentUser();
   if (!me) return new Response("Sign in first.", { status: 401 });
+  if (me.mustChangePassword) return new Response("Change your temporary password first.", { status: 403 });
   if (permission && !can(me.role, permission)) return new Response("Your role doesn't allow this.", { status: 403 });
   return null;
 }

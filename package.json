@@ -20,6 +20,7 @@
     "reference:sheet": "tsx scripts/reference-sheet.ts",
     "local": "tsx --env-file-if-exists=.env scripts/launch.ts local",
     "backup": "bash scripts/backup.sh",
+    "setup:server": "tsx --env-file-if-exists=.env scripts/setup-server.ts",
     "cad:update": "tsx --env-file-if-exists=.env scripts/update-building.ts"
   },
   "dependencies": {

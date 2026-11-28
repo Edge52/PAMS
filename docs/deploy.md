@@ -35,17 +35,55 @@ after an update. Keep the window open while you use the app; close it or press C
 Any Linux server with Docker (a cloud VM with 2 vCPU / 4 GB RAM is plenty for one hospital), a domain name pointing
 at it, and ports 80 and 443 open.
 
-```bash
-git clone <this repository> hospital-pams && cd hospital-pams     # or copy the folder
-cp .env.example .env
-#   set DOMAIN, POSTGRES_PASSWORD (long, letters and digits), SETUP_CODE, APP_URL=https://<DOMAIN>,
-#   optionally APP_TIME_ZONE, SMTP_URL and MAIL_FROM
-docker compose up -d --build
-```
-
-Then open `https://<DOMAIN>`: you'll be asked for the `SETUP_CODE` and to create the first administrator (the code
-stops anyone else who finds the new site first from doing it). Add the other users under
+Follow **First install** below. In short: fill in `.env`, `docker compose up -d --build`, then
+`docker compose exec app npm run setup:server` to add the hospitals and the first administrator. (Opening
+`https://<DOMAIN>/setup` with the `SETUP_CODE` still works too, as long as no administrator exists.) Add the other users under
 **Administration › Users** and check **Administration › Approval rules & settings**.
+
+### First install
+
+1. **Settings.** On the server:
+   ```bash
+   git clone <this repository> hospital-pams && cd hospital-pams     # or copy the folder
+   cp .env.example .env
+   openssl rand -hex 24          # use for POSTGRES_PASSWORD (letters and digits only)
+   openssl rand -hex 8           # use for SETUP_CODE
+   openssl rand -base64 48       # use for APP_SECRET; keep a copy with the backups, never change it
+   ```
+   In `.env` set (remove the `#`): `DOMAIN`, `POSTGRES_PASSWORD`, `SETUP_CODE`, `APP_SECRET`,
+   `APP_URL=https://<DOMAIN>`; optionally `SMTP_URL` and `MAIL_FROM`. `docker compose` refuses to start without the first
+   four. Then `chmod 600 .env` and `mkdir -p backups && sudo chown 1000:1000 backups`.
+2. **Start.** `docker compose up -d --build`. The first build takes a few minutes. The app applies the migrations and
+   the reference data on start. Check: `docker compose ps` (all `healthy` / `running`) and
+   `curl -s https://<DOMAIN>/api/health` → `{"ok":true,"db":"ok",…}`.
+3. **Set up.** One command adds the hospitals and the first administrator:
+   ```bash
+   docker compose exec app npm run setup:server -- \
+     --hospital="LPH=La Plaza Hospital" --admin-name="Full Name" --admin-email=it@your-hospital.eg
+   ```
+   - It first checks the settings and stops on anything copied from `.env.example` or from the demo (a short or
+     example `APP_SECRET`, the example database password, `SETUP_CODE` or `APP_URL`, `DEMO_MODE=1`).
+   - It applies the migrations and loads **reference data only**: device catalogue, department types, BOQ standard
+     sets and rules, quick-start rules, default approval rules, starting exchange rates and the equipment library
+     (room standards, failure codes and reference figures are built into the app). It never loads demo hospitals,
+     users, assets, tenders or history.
+   - `--hospital="CODE=Name"` (repeat for each hospital). A hospital whose code or name matches a drawing in
+     `seed-data/cad/` (La Plaza: `LPH`) gets its floors, rooms and departments, with no equipment. Each new hospital gets
+     the example imaging QC templates and example DRLs, marked as examples: adapt or replace them before use.
+   - It prints the administrator's **temporary password once**. Sign in with it; the app then asks for a new password
+     before anything else. (The same now applies to a new user's first password and to an administrator's reset.)
+   - Without the flags it asks the questions. Running it again changes nothing and says "Nothing to change".
+   - If the database has demo accounts (`…@demo.hpams`), it stops. Start from an empty database instead. Only if you
+     must keep that database: add `--force-remove-demo` and type `REMOVE DEMO ACCOUNTS` when asked (accounts that
+     history points at are switched off with no password). Other demo records stay, so an empty database is better.
+4. **Check.** Open `https://<DOMAIN>`, sign in, choose your password. The sign-in page lists no demo accounts (they
+   are shown only when `npm run demo` sets `DEMO_MODE=1`). Then set *Administration › Settings › Sign-in* to require
+   two-step sign-in for administrators.
+5. **First backup.** `docker compose exec backup sh -c 'RUN_ONCE=1 sh /nightly-backup.sh'`, then `ls -l backups/`:
+   a `hpams-….dump` and an `uploads-….tar.gz`. Do the **Restore test** below once on a spare machine.
+
+Without Docker the same command runs as `npm run setup:server -- …` with `DATABASE_URL`, `APP_SECRET`, `APP_URL` and
+`NODE_ENV=production` in `.env`. For a single laptop with the built-in database add `--embedded`.
 
 What runs: the app, PostgreSQL 16, Caddy (gets and renews the HTTPS certificate), and a backup job
 (`scripts/nightly-backup.sh`) that writes a database dump and an archive of uploaded files to `./backups` every 24
@@ -128,6 +166,40 @@ docker compose start app
 ```
 
 Test a restore on a spare machine once, before you rely on it.
+
+### Restore test
+
+Do this once on a spare machine (or a copy of the server) with a recent backup copied into its `backups/` folder:
+
+```bash
+# a fresh install, set up as in First install (steps 1–3); then put the real data back:
+docker compose stop app
+docker compose exec -T db psql -U hpams -d postgres -c "DROP DATABASE hpams WITH (FORCE)" -c "CREATE DATABASE hpams OWNER hpams"
+docker compose exec -T db pg_restore -U hpams -d hpams --clean --if-exists < backups/hpams-YYYYMMDD-HHMM.dump
+docker compose run --rm -v "$PWD/backups:/b" --entrypoint sh app -c "cd /data/uploads && tar -xzf /b/uploads-YYYYMMDD-HHMM.tar.gz"
+docker compose start app
+curl -s https://<DOMAIN>/api/health                   # {"ok":true,"db":"ok",…}
+```
+
+Then sign in with a real account, open a few assets and an attached file, and run
+`docker compose exec app npm run setup:server -- …the same flags…`: it should say "Nothing to change". The restored
+database keeps its own users and passwords (not the spare machine's administrator), and `APP_SECRET` must be the
+server's own, or everyone with two-step sign-in has to set it up again.
+
+### What was rehearsed (go-live, November 2026)
+
+On the build machine Docker could not pull images (`postgres:16`, `node:22-bookworm-slim`, `caddy:2`), so the
+containers themselves were not run. Rehearsed instead, end to end, with the same steps and commands the containers run:
+`docker compose config` with a fresh `.env`; `next build` and the image's exact prune step; start with the image's
+start command (`tsx scripts/migrate.ts && tsx scripts/seed.ts --only=none && next start`, `NODE_ENV=production`)
+against an empty PostgreSQL 16; `npm run setup:server` (settings refused with a short `APP_SECRET`; two hospitals,
+one from the La Plaza drawing; a second run said "Nothing to change"); `/api/health`; signing in with Playwright
+(no demo accounts on the sign-in page, every page sent to *Choose a new password* until changed, then the new
+password works); `scripts/nightly-backup.sh` with `RUN_ONCE=1` and `npm run backup`; dropping and recreating the
+database and the uploads folder; `pg_restore` from the nightly dump and the uploads archive; restart; the same counts
+(users, hospitals, rooms, device types, QC templates), the same administrator and the uploaded file back, and
+signing in again. Still to do on the real server: the Docker build and pulls, Caddy's certificate, the backup
+container's own schedule, and the restore commands above through `docker compose`.
 
 ### Without Docker
 
@@ -216,17 +288,19 @@ on-premises data gateway on a PC that can reach the database.
 ## Security checklist before going live
 
 - HTTPS only (Caddy does this in the Docker setup). Set `APP_URL` to the https address.
-- Don't load demo data (`--only=none`; the Docker image does this). Demo accounts are never added to a database that
-  already has real users, and **Show demo accounts** in settings should be off.
+- Don't load demo data (`--only=none`; the Docker image does this, and `npm run setup:server` refuses a database
+  with demo accounts). Demo accounts are never added to a database that already has real users, and the sign-in page
+  lists them only when `DEMO_MODE=1` (set by `npm run demo` alone).
 - One account per person; switch accounts off when people leave (Administration › Users).
 - Restrict facility access for users who work in one hospital only.
 - Keep the server updated and backups copied off it.
 
 ## Going live at a hospital (La Plaza pilot)
 
-1. **Server**: follow *Server* above on the cloud VM, with the hospital's domain (e.g. `pams.laplaza-hospital.eg`)
-   pointing at it. Create the first administrator with the `SETUP_CODE`.
-2. **Building**: load the floors, rooms and departments from the CAD import, without demo equipment:
+1. **Server**: follow *First install* above on the cloud VM, with the hospital's domain (e.g. `pams.laplaza-hospital.eg`)
+   pointing at it. `--hospital="LPH=La Plaza Hospital"` loads the building from its drawing at the same time.
+2. **Building** (only for a hospital not given to `setup:server`): load the floors, rooms and departments from the CAD
+   import, without demo equipment:
    ```bash
    docker compose exec app npx tsx scripts/load-buildings.ts
    ```
