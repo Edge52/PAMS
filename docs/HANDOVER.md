@@ -146,6 +146,9 @@ hours, "deactivate selected" on the users list (bulk actions), the shared sortab
 paged lists, saved filters on the server, help, the read-only API, Power BI views, more imports, the health route,
 the error log and off-site backup.
 
+**Going live:** work through `docs/go-live.md`, the checklist with sign-off per section (decisions, server, real
+data, pilot, launch day, first month). Train staff with the one-page role guides in `docs/guides/`.
+
 ### Needs something from Hisham first
 
 | Item | What's needed |

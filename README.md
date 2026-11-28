@@ -492,6 +492,8 @@ Read [AGENTS.md](AGENTS.md) (strict conventions) and [docs/HANDOVER.md](docs/HAN
 | Document | For |
 |---|---|
 | [docs/user-guide.md](docs/user-guide.md) | Everyday jobs, by role |
+| [docs/go-live.md](docs/go-live.md) | The go-live checklist, with sign-off per section |
+| [docs/guides/](docs/guides/README.md) | One-page quick guides per role, for training |
 | [docs/deploy.md](docs/deploy.md) | Servers, Docker, Supabase, backups and off-site copies, Power BI, going live |
 | [docs/api.md](docs/api.md) | The read-only API |
 | [docs/bi-views.sql](docs/bi-views.sql) | Read-only views for Power BI |
