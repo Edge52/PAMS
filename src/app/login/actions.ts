@@ -22,6 +22,7 @@ import { safeLocalPath } from "@/lib/safe-path";
 // Relative, not @/: src/lib/auth/sign-in-db.test.ts loads this file and maps each @/ import it knows by hand.
 import { claimFirstAdmin, setupCodeRule } from "../../lib/first-admin";
 import { openSecret, sealSecret } from "@/lib/auth/secret-box";
+import { clearPasswordChange } from "../../lib/auth/password-change";
 
 function safeNext(v: FormDataEntryValue | null): string {
   const s = safeLocalPath(v);
@@ -230,9 +231,15 @@ export async function changeOwnPassword(_prev: ActionState, fd: FormData): Promi
   const problem = passwordProblem(next, me.email) ?? await breachedProblem(next);
   if (problem) return { errors: [problem], fields: { password: problem } };
   if (next !== confirm) return { errors: ["The two new passwords don't match."] };
+  if (next === current) return { errors: ["Choose a new password, not the one you have now."], fields: { password: "Choose a new password." } };
   await db.update(users).set({ passwordHash: await hashPassword(next) }).where(eq(users.id, me.id));
+  const wasTemporary = await clearPasswordChange(db, me.id);
   await destroyAllSessions(me.id, true);
-  await logActivity("user", me.id, "password_changed", "Changed their password");
+  await logActivity("user", me.id, "password_changed", wasTemporary ? "Replaced their temporary password" : "Changed their password");
+  if (wasTemporary) {
+    const [u2] = await db.select({ startPage: users.startPage }).from(users).where(eq(users.id, me.id));
+    redirect(landingPage("/", u2?.startPage ?? null, me.role, permissionsOf(me.role)));
+  }
   return { message: "Password changed. You've been signed out on other devices." };
 }
 

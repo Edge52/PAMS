@@ -38,7 +38,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" data-theme={theme} suppressHydrationWarning className={`${inter.variable} ${fraunces.variable} ${plexArabic.variable}`}>
       <body className="min-h-screen">
         <a href="#content" className="skip-link">Skip to content</a>
-        {user ? (
+        {/* A temporary password is replaced first, on a page of its own (lib/auth/password-change). */}
+        {user && !user.mustChangePassword ? (
           <div className="flex min-h-screen">
             <SideNav perms={permissionsOf(user.role)} assistant={assistant} role={user.role} />
             <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-5 py-3 outline-none md:px-8 lg:px-10">

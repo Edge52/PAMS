@@ -69,8 +69,8 @@ describe("modules (wave 21, hubs since wave 42)", () => {
 /* ── Every page can be reached (wave 42) ── */
 
 const appDir = path.resolve(__dirname, "..", "app");
-/** Pages reached without the menu: signing in, first-run setup, the not-allowed page. */
-const OPEN = new Set(["/login", "/login/code", "/login/two-step", "/setup", "/forbidden"]);
+/** Pages reached without the menu: signing in, first-run setup, the not-allowed page, replacing a temporary password. */
+const OPEN = new Set(["/login", "/login/code", "/login/two-step", "/setup", "/forbidden", "/account/password"]);
 /** Forms opened from one record (an asset, a work order, a purchase order), with the file that links to them. */
 const FROM_RECORD: Record<string, string> = {
   "/assets/calibration/new": "components/assets/calibration-panel.tsx",

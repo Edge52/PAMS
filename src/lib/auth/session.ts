@@ -12,12 +12,13 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, gt, lt, ne, or } from "drizzle-orm";
+import { and, desc, eq, gt, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { sessions, userFacilities, users } from "@/db/schema";
+import { appSettings, sessions, userFacilities, users } from "@/db/schema";
 import { can, type Permission, type Role } from "./permissions";
 import { browserLabel } from "./user-agent";
 import { clientAddress, trustProxy } from "../client-address";
+import { PASSWORD_CHANGE_PATH } from "./password-change";
 
 export const SESSION_COOKIE = "hpams_session";
 const MAX_AGE_MS = 7 * 24 * 3600_000;
@@ -26,6 +27,8 @@ const TOUCH_EVERY_MS = 5 * 60_000;
 
 export type CurrentUser = {
   id: number; name: string; email: string; role: Role; jobTitle: string | null; allFacilities: boolean;
+  /** Signed in with a temporary password that must be changed first (lib/auth/password-change). */
+  mustChangePassword?: boolean;
 };
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -99,15 +102,16 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const [row] = await db.select({
     sid: sessions.id, lastSeenAt: sessions.lastSeenAt,
     id: users.id, name: users.name, email: users.email, role: users.role, jobTitle: users.jobTitle,
-    allFacilities: users.allFacilities, active: users.active,
+    allFacilities: users.allFacilities, active: users.active, pwChange: appSettings.key,
   }).from(sessions).innerJoin(users, eq(users.id, sessions.userId))
+    .leftJoin(appSettings, eq(appSettings.key, sql`'pwchange:' || ${users.id}::text`))
     .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, now))).limit(1);
   if (!row || !row.active) return null;
   if (now.getTime() - row.lastSeenAt.getTime() > IDLE_MS) return null;
   if (now.getTime() - row.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
     await db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, row.sid));
   }
-  return { id: row.id, name: row.name, email: row.email, role: row.role as Role, jobTitle: row.jobTitle, allFacilities: row.allFacilities };
+  return { id: row.id, name: row.name, email: row.email, role: row.role as Role, jobTitle: row.jobTitle, allFacilities: row.allFacilities, mustChangePassword: !!row.pwChange };
 });
 
 /**
@@ -124,10 +128,11 @@ export async function currentUserVia(x: Pick<typeof db, "select">): Promise<{ id
   return row?.active ? { id: row.id, name: row.name } : null;
 }
 
-/** Signed-in user or a redirect to the sign-in page. */
+/** Signed-in user or a redirect to the sign-in page (or to "change your password" while it has a temporary one). */
 export async function requireUser(): Promise<CurrentUser> {
   const u = await getCurrentUser();
   if (!u) redirect("/login");
+  if (u.mustChangePassword) redirect(PASSWORD_CHANGE_PATH);
   return u;
 }
 
